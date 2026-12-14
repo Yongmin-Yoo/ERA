@@ -4,7 +4,6 @@
 
 [![IPM 2026](https://img.shields.io/badge/IPM%202026-Vol.%2063%2C%20Issue%207-007398?style=for-the-badge&logo=elsevier&logoColor=white)](https://doi.org/10.1016/j.ipm.2026.104898)
 [![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.ipm.2026.104898-007EC6?style=for-the-badge)](https://doi.org/10.1016/j.ipm.2026.104898)
-[![arXiv](https://img.shields.io/badge/arXiv-2512.12869-B31B1B?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2512.12869)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](requirements.txt)
 [![License](https://img.shields.io/badge/License-MIT-555555?style=for-the-badge)](LICENSE)
 
@@ -23,8 +22,6 @@
 <br>
 
 [**Journal Paper (DOI)**](https://doi.org/10.1016/j.ipm.2026.104898)
-&nbsp;&nbsp;•&nbsp;&nbsp;
-[**arXiv Preprint**](https://arxiv.org/abs/2512.12869)
 &nbsp;&nbsp;•&nbsp;&nbsp;
 [**Architecture**](#architecture)
 &nbsp;&nbsp;•&nbsp;&nbsp;
@@ -320,7 +317,6 @@ This repository is the official code implementation for:
 | **Journal** | Information Processing & Management (Elsevier) |
 | **Volume / Issue / Article** | Volume 63, Issue 7, Article 104898 (November 2026) |
 | **DOI** | [`10.1016/j.ipm.2026.104898`](https://doi.org/10.1016/j.ipm.2026.104898) |
-| **arXiv Preprint (ERA-IT)** | [https://arxiv.org/abs/2512.12869](https://arxiv.org/abs/2512.12869) |
 
 ---
 
@@ -355,8 +351,6 @@ This project is released under the [MIT License](LICENSE).
 **ERA · Economic Reasoning Alignment via Instruction Tuning**
 
 [Journal Paper (DOI)](https://doi.org/10.1016/j.ipm.2026.104898)
-&nbsp;•&nbsp;
-[arXiv Preprint](https://arxiv.org/abs/2512.12869)
 &nbsp;•&nbsp;
 [Sample Input](examples/sample_input.json)
 &nbsp;•&nbsp;
