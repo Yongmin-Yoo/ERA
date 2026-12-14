@@ -1,0 +1,11 @@
+{
+  "id": "EP-DEMO-001",
+  "synthetic_demo": true,
+  "title": "Solid-State Lithium-Ion Electrolyte Composite with Sulfide-Oxide Interphase",
+  "abstract": "A solid-state electrolyte membrane combining a sulfide ion-conducting matrix with an ultrathin oxide passivation interphase that suppresses lithium dendrite growth and stabilizes high-voltage cathode cycling.",
+  "claims": "1. A solid-state battery electrolyte comprising: a sulfide-based lithium-ion conductive layer; and an oxide passivation interlayer disposed at the cathode interface with a thickness between 2 nm and 15 nm to suppress interfacial impedance growth.",
+  "ipc_section": "H",
+  "filing_year": 2016,
+  "renewal_count": 9,
+  "label": "Class 3 (High Value)"
+}

@@ -6,11 +6,12 @@ Economic Chain-of-Thought dataset. Implements the optimization objective
 with instruction masking (Section 5.4).
 """
 
+import inspect
 from pathlib import Path
+from typing import Optional
 
 import torch
 import yaml
-from peft import LoraConfig, TaskType, get_peft_model
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -24,25 +25,39 @@ from src.training.instruction_masking import InstructionMaskingCollator
 
 def load_config(config_path: str = "configs/default.yaml") -> dict:
     """Load configuration from YAML file."""
-    with open(config_path, "r") as f:
+    with open(config_path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
-def train_era(config_path: str = "configs/default.yaml") -> None:
+def train_era(
+    config_path: str = "configs/default.yaml",
+    train_path: Optional[str] = None,
+    val_path: Optional[str] = None,
+    output_dir: Optional[str] = None,
+) -> None:
     """Main training function for the ERA framework.
 
     Implements:
-        1. Model loading with quantization (optional)
+        1. Model loading
         2. LoRA configuration and injection
         3. Dataset preparation with instruction formatting
         4. Training with instruction masking loss
 
     Args:
         config_path: Path to the configuration YAML file.
+        train_path: Optional override for training JSONL path.
+        val_path: Optional override for validation JSONL path.
+        output_dir: Optional override for checkpoint output directory.
     """
+    from peft import LoraConfig, TaskType, get_peft_model
+
     config = load_config(config_path)
     training_cfg = config["training"]
     data_cfg = config["data"]
+
+    resolved_train_path = train_path or data_cfg.get("train_path", "data/synthesized/train.jsonl")
+    resolved_val_path = val_path or data_cfg.get("val_path", "data/synthesized/val.jsonl")
+    resolved_output_dir = Path(output_dir or training_cfg["output_dir"])
 
     # --- 1. Load Tokenizer ---
     tokenizer = AutoTokenizer.from_pretrained(
@@ -77,13 +92,13 @@ def train_era(config_path: str = "configs/default.yaml") -> None:
 
     # --- 4. Load Datasets ---
     train_dataset = ERADataset(
-        data_path="data/synthesized/train.jsonl",
+        data_path=resolved_train_path,
         tokenizer=tokenizer,
         max_length=data_cfg["max_seq_length"],
         mode="train",
     )
     val_dataset = ERADataset(
-        data_path="data/synthesized/val.jsonl",
+        data_path=resolved_val_path,
         tokenizer=tokenizer,
         max_length=data_cfg["max_seq_length"],
         mode="train",
@@ -96,9 +111,8 @@ def train_era(config_path: str = "configs/default.yaml") -> None:
     )
 
     # --- 6. Training Arguments ---
-    output_dir = Path(training_cfg["output_dir"])
-    training_args = TrainingArguments(
-        output_dir=str(output_dir),
+    ta_kwargs = dict(
+        output_dir=str(resolved_output_dir),
         num_train_epochs=training_cfg["num_epochs"],
         per_device_train_batch_size=training_cfg["per_device_batch_size"],
         per_device_eval_batch_size=training_cfg["per_device_batch_size"],
@@ -108,7 +122,6 @@ def train_era(config_path: str = "configs/default.yaml") -> None:
         lr_scheduler_type=training_cfg["lr_scheduler"],
         max_grad_norm=training_cfg["max_grad_norm"],
         bf16=True,
-        eval_strategy="steps",
         eval_steps=100,
         save_strategy="steps",
         save_steps=200,
@@ -118,6 +131,12 @@ def train_era(config_path: str = "configs/default.yaml") -> None:
         remove_unused_columns=False,
         dataloader_pin_memory=True,
     )
+    ta_sig = inspect.signature(TrainingArguments.__init__).parameters
+    if "eval_strategy" in ta_sig:
+        ta_kwargs["eval_strategy"] = "steps"
+    else:
+        ta_kwargs["evaluation_strategy"] = "steps"
+    training_args = TrainingArguments(**ta_kwargs)
 
     # --- 7. Initialize Trainer ---
     trainer = Trainer(
@@ -142,9 +161,11 @@ def train_era(config_path: str = "configs/default.yaml") -> None:
     trainer.train()
 
     # --- 9. Save ---
-    model.save_pretrained(output_dir / "final")
-    tokenizer.save_pretrained(output_dir / "final")
-    print(f"Model saved to: {output_dir / 'final'}")
+    final_dir = resolved_output_dir / "final"
+    final_dir.mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(final_dir)
+    tokenizer.save_pretrained(final_dir)
+    print(f"Model saved to: {final_dir}")
 
 
 if __name__ == "__main__":
@@ -154,5 +175,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--config", type=str, default="configs/default.yaml", help="Path to config file"
     )
+    parser.add_argument("--train_path", type=str, default=None, help="Override train JSONL path")
+    parser.add_argument("--val_path", type=str, default=None, help="Override val JSONL path")
+    parser.add_argument("--output_dir", type=str, default=None, help="Override checkpoint output dir")
     args = parser.parse_args()
-    train_era(args.config)
+    train_era(
+        config_path=args.config,
+        train_path=args.train_path,
+        val_path=args.val_path,
+        output_dir=args.output_dir,
+    )

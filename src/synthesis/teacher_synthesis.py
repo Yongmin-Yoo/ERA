@@ -8,9 +8,10 @@ economic value.
 """
 
 import json
+import os
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from openai import OpenAI
 from tqdm import tqdm
@@ -81,12 +82,22 @@ class TeacherSynthesizer:
 
     def __init__(
         self,
-        api_key: str,
+        api_key: Optional[str] = None,
         model: str = "gpt-4",
         temperature: float = 0.2,
         max_tokens: int = 1024,
+        client: Optional[Any] = None,
     ):
-        self.client = OpenAI(api_key=api_key)
+        if client is not None:
+            self.client = client
+        else:
+            resolved_key = api_key or os.getenv("OPENAI_API_KEY")
+            if not resolved_key:
+                raise RuntimeError(
+                    "Missing OpenAI API key. Set OPENAI_API_KEY in your environment "
+                    "or pass api_key to TeacherSynthesizer."
+                )
+            self.client = OpenAI(api_key=resolved_key)
         self.model = model
         self.temperature = temperature
         self.max_tokens = max_tokens
@@ -150,17 +161,25 @@ class TeacherSynthesizer:
 
         # Load input data
         with open(input_path, "r", encoding="utf-8") as f:
-            patents = [json.loads(line.strip()) for line in f]
+            patents = [json.loads(line.strip()) for line in f if line.strip()]
 
-        # Resume from existing output if available
+        # Resume from existing output if available (deduplicate only non-empty IDs)
         existing = set()
         if output_path.exists():
             with open(output_path, "r", encoding="utf-8") as f:
                 for line in f:
-                    record = json.loads(line.strip())
-                    existing.add(record.get("id", ""))
+                    stripped = line.strip()
+                    if not stripped:
+                        continue
+                    record = json.loads(stripped)
+                    rec_id = str(record.get("id", "")).strip()
+                    if rec_id:
+                        existing.add(rec_id)
 
-        pending = [p for p in patents if p.get("id", "") not in existing]
+        pending = [
+            p for p in patents
+            if not str(p.get("id", "")).strip() or str(p.get("id", "")).strip() not in existing
+        ]
         print(f"Total: {len(patents)}, Already processed: {len(existing)}, Pending: {len(pending)}")
 
         buffer = []
@@ -168,14 +187,16 @@ class TeacherSynthesizer:
             rationale = self.synthesize_rationale(patent)
 
             if rationale:
-                patent["rationale"] = rationale
-                buffer.append(patent)
+                enriched = dict(patent)
+                enriched["rationale"] = rationale
+                buffer.append(enriched)
 
             if len(buffer) >= batch_size:
                 self._flush_buffer(buffer, output_path)
                 buffer = []
 
-            time.sleep(delay)
+            if delay > 0:
+                time.sleep(delay)
 
         # Flush remaining
         if buffer:
@@ -189,3 +210,43 @@ class TeacherSynthesizer:
         with open(output_path, "a", encoding="utf-8") as f:
             for record in buffer:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Synthesize Economic Chain-of-Thought rationales using a teacher LLM."
+    )
+    parser.add_argument("--input_path", type=str, required=True, help="Input labeled patents JSONL.")
+    parser.add_argument(
+        "--output_path",
+        type=str,
+        required=True,
+        help="Output JSONL path with synthesized rationales.",
+    )
+    parser.add_argument("--model", type=str, default="gpt-4", help="Teacher LLM model name.")
+    parser.add_argument("--temperature", type=float, default=0.2)
+    parser.add_argument("--max_tokens", type=int, default=1024)
+    parser.add_argument("--batch_size", type=int, default=5)
+    parser.add_argument("--delay", type=float, default=1.0)
+    parser.add_argument(
+        "--api_key",
+        type=str,
+        default=None,
+        help="Optional OpenAI API key (defaults to OPENAI_API_KEY env var).",
+    )
+    args = parser.parse_args()
+
+    synthesizer = TeacherSynthesizer(
+        api_key=args.api_key,
+        model=args.model,
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+    )
+    synthesizer.synthesize_batch(
+        input_path=args.input_path,
+        output_path=args.output_path,
+        batch_size=args.batch_size,
+        delay=args.delay,
+    )

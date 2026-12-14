@@ -80,8 +80,9 @@ class ERADataset(Dataset):
         samples = []
         with open(self.data_path, "r", encoding="utf-8") as f:
             for line in f:
-                record = json.loads(line.strip())
-                samples.append(record)
+                stripped = line.strip()
+                if stripped:
+                    samples.append(json.loads(stripped))
         return samples
 
     def _format_input(self, sample: dict) -> str:
@@ -110,7 +111,8 @@ class ERADataset(Dataset):
 
         if self.mode == "train":
             output_text = self._format_output(sample)
-            full_text = input_text + output_text
+            eos_token = getattr(self.tokenizer, "eos_token", None) or ""
+            full_text = input_text + output_text + eos_token
 
             encodings = self.tokenizer(
                 full_text,
@@ -127,11 +129,15 @@ class ERADataset(Dataset):
                 truncation=True,
                 return_tensors="pt",
             )
-            input_length = input_encodings["input_ids"].shape[1]
+            input_length = min(
+                input_encodings["input_ids"].shape[1],
+                encodings["input_ids"].shape[1],
+            )
 
             labels = encodings["input_ids"].clone()
-            # Apply instruction masking: set loss to -100 for input tokens
+            # Mask instruction prefix tokens and padding tokens while preserving target EOS loss
             labels[0, :input_length] = -100
+            labels[encodings["attention_mask"] == 0] = -100
 
             return {
                 "input_ids": encodings["input_ids"].squeeze(0),
@@ -177,7 +183,7 @@ def create_data_splits(
 
     # Load all data
     with open(data_path, "r", encoding="utf-8") as f:
-        all_samples = [json.loads(line.strip()) for line in f]
+        all_samples = [json.loads(line.strip()) for line in f if line.strip()]
 
     # Group by label for stratified splitting
     groups = {}
@@ -209,3 +215,34 @@ def create_data_splits(
                 f.write(json.dumps(sample, ensure_ascii=False) + "\n")
 
     print(f"Data split complete: train={len(train)}, val={len(val)}, test={len(test)}")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Create stratified train/val/test JSONL splits for ERA."
+    )
+    parser.add_argument(
+        "--input_path",
+        type=str,
+        required=True,
+        help="Path to synthesized JSONL dataset.",
+    )
+    parser.add_argument(
+        "--output_dir",
+        type=str,
+        default="data/synthesized",
+        help="Directory to write train.jsonl, val.jsonl, and test.jsonl.",
+    )
+    parser.add_argument("--train_ratio", type=float, default=0.8)
+    parser.add_argument("--val_ratio", type=float, default=0.1)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+    create_data_splits(
+        data_path=args.input_path,
+        output_dir=args.output_dir,
+        train_ratio=args.train_ratio,
+        val_ratio=args.val_ratio,
+        seed=args.seed,
+    )

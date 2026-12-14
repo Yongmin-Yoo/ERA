@@ -44,7 +44,10 @@ def evaluate_predictions(predictions_path, print_report: bool = True) -> dict:
 
     with open(predictions_path, "r", encoding="utf-8") as f:
         for line in f:
-            record = json.loads(line.strip())
+            stripped = line.strip()
+            if not stripped:
+                continue
+            record = json.loads(stripped)
             gt = record.get("ground_truth", "")
             pred = record.get("predicted_label", "")
 
@@ -59,26 +62,32 @@ def evaluate_predictions(predictions_path, print_report: bool = True) -> dict:
 
             y_true.append(LABEL_TO_INT[gt])
 
-    y_true = np.array(y_true)
-    y_pred = np.array(y_pred)
+    if not y_true:
+        raise ValueError(
+            f"No valid ground-truth samples found in {predictions_path}. "
+            f"Expected 'ground_truth' values in {list(LABEL_TO_INT)}."
+        )
+
+    y_true = np.array(y_true, dtype=int)
+    y_pred = np.array(y_pred, dtype=int)
 
     # Handle failed parses by assigning majority class
     if failed > 0:
-        majority = np.bincount(y_true).argmax()
+        majority = int(np.bincount(y_true).argmax())
         y_pred[y_pred == -1] = majority
         print(f"Warning: {failed} predictions could not be parsed. Assigned to majority class.")
 
     # Compute metrics
     accuracy = accuracy_score(y_true, y_pred)
-    macro_f1 = f1_score(y_true, y_pred, average="macro")
+    macro_f1 = f1_score(y_true, y_pred, labels=[0, 1, 2], average="macro", zero_division=0)
     mcc = matthews_corrcoef(y_true, y_pred)
 
     results = {
-        "accuracy": round(accuracy * 100, 1),
-        "macro_f1": round(macro_f1 * 100, 1),
-        "mcc": round(mcc, 4),
-        "total_samples": len(y_true),
-        "parse_failures": failed,
+        "accuracy": round(float(accuracy) * 100, 1),
+        "macro_f1": round(float(macro_f1) * 100, 1),
+        "mcc": round(float(mcc), 4),
+        "total_samples": int(len(y_true)),
+        "parse_failures": int(failed),
     }
 
     if print_report:
@@ -93,9 +102,17 @@ def evaluate_predictions(predictions_path, print_report: bool = True) -> dict:
         print("-" * 60)
         print("\nClassification Report:")
         target_names = ["Class 1 (Low)", "Class 2 (Medium)", "Class 3 (High)"]
-        print(classification_report(y_true, y_pred, target_names=target_names))
+        print(
+            classification_report(
+                y_true,
+                y_pred,
+                labels=[0, 1, 2],
+                target_names=target_names,
+                zero_division=0,
+            )
+        )
         print("Confusion Matrix:")
-        print(confusion_matrix(y_true, y_pred))
+        print(confusion_matrix(y_true, y_pred, labels=[0, 1, 2]))
 
     return results
 
@@ -105,5 +122,17 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Evaluate ERA predictions")
     parser.add_argument("--predictions", type=str, required=True, help="Path to predictions JSONL")
+    parser.add_argument(
+        "--output",
+        type=str,
+        default=None,
+        help="Optional path to save evaluation metrics as JSON.",
+    )
     args = parser.parse_args()
-    evaluate_predictions(args.predictions)
+    metrics = evaluate_predictions(args.predictions)
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(metrics, f, indent=2)
+        print(f"Metrics saved to: {out_path}")

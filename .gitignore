@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets & environment
+.env
+.env.local
+
+# Private datasets, synthesized outputs, checkpoints, and predictions
+data/raw/
+data/synthesized/
+checkpoints/
+outputs/
+*.pt
+*.bin
+*.safetensors
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

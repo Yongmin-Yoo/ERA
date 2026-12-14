@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Optional
 
 import torch
-from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from src.data.dataset import SYSTEM_PROMPT, INSTRUCTION_TEMPLATE
@@ -41,6 +40,8 @@ class ERAPredictor:
         adapter_path: str = "checkpoints/era/final",
         device: str = "auto",
     ):
+        from peft import PeftModel
+
         self.tokenizer = AutoTokenizer.from_pretrained(
             base_model_name, trust_remote_code=True
         )
@@ -56,7 +57,8 @@ class ERAPredictor:
         self.model = PeftModel.from_pretrained(base_model, adapter_path)
         self.model.eval()
 
-    def _format_prompt(self, patent: dict) -> str:
+    @staticmethod
+    def format_prompt(patent: dict) -> str:
         """Format patent into the instruction prompt for inference."""
         return SYSTEM_PROMPT + "\n\n" + INSTRUCTION_TEMPLATE.format(
             ipc_section=patent.get("ipc_section", "Unknown"),
@@ -66,40 +68,40 @@ class ERAPredictor:
             claims=patent.get("claims", ""),
         )
 
-    def _parse_output(self, generated_text: str) -> dict:
-        """Parse the generated text into rationale and predicted label.
+    def _format_prompt(self, patent: dict) -> str:
+        return self.format_prompt(patent)
 
-        Implements the deterministic parsing function from Section 5.5.
-
-        Args:
-            generated_text: Raw model output string.
-
-        Returns:
-            Dictionary with 'rationale' and 'predicted_label' keys.
-        """
+    @classmethod
+    def parse_output(cls, generated_text: str) -> dict:
+        """Parse generated text into rationale and predicted label (Section 5.5)."""
         rationale = generated_text
         predicted_label = None
 
-        # Search for the final assessment pattern
-        pattern = r"Final Assessment:\s*(Class \d+ \([^)]+\))"
+        # Search for the final assessment pattern (supports optional markdown bold)
+        pattern = r"\*{0,2}Final Assessment:\*{0,2}\s*(Class \d+ \([^)]+\))"
         match = re.search(pattern, generated_text)
 
         if match:
             candidate = match.group(1)
-            if candidate in self.VALID_LABELS:
+            if candidate in cls.VALID_LABELS:
                 predicted_label = candidate
             rationale = generated_text[: match.start()].strip()
         else:
-            # Fallback: search for any class mention
-            for label in self.VALID_LABELS:
-                if label in generated_text:
+            # Fallback: search for any canonical class mention (preferring the last match)
+            last_pos = -1
+            for label in cls.VALID_LABELS:
+                pos = generated_text.rfind(label)
+                if pos > last_pos:
+                    last_pos = pos
                     predicted_label = label
-                    break
 
         return {
             "rationale": rationale,
             "predicted_label": predicted_label,
         }
+
+    def _parse_output(self, generated_text: str) -> dict:
+        return self.parse_output(generated_text)
 
     @torch.no_grad()
     def predict(
@@ -163,7 +165,7 @@ class ERAPredictor:
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         with open(input_path, "r", encoding="utf-8") as f:
-            patents = [json.loads(line.strip()) for line in f]
+            patents = [json.loads(line.strip()) for line in f if line.strip()]
 
         results = []
         for patent in patents:
@@ -177,3 +179,37 @@ class ERAPredictor:
                 f.write(json.dumps(result, ensure_ascii=False) + "\n")
 
         print(f"Predictions saved to: {output_path}")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run ERA LoRA inference on a JSONL file.")
+    parser.add_argument(
+        "--base_model",
+        type=str,
+        default="meta-llama/Meta-Llama-3-8B",
+        help="Base HuggingFace model identifier.",
+    )
+    parser.add_argument(
+        "--adapter_path",
+        type=str,
+        default="checkpoints/era/final",
+        help="Path to fine-tuned LoRA adapter directory.",
+    )
+    parser.add_argument("--input_path", type=str, required=True, help="Input test patents JSONL.")
+    parser.add_argument("--output_path", type=str, required=True, help="Output predictions JSONL.")
+    parser.add_argument("--max_new_tokens", type=int, default=512)
+    parser.add_argument("--device", type=str, default="auto")
+    args = parser.parse_args()
+
+    predictor = ERAPredictor(
+        base_model_name=args.base_model,
+        adapter_path=args.adapter_path,
+        device=args.device,
+    )
+    predictor.predict_batch(
+        input_path=args.input_path,
+        output_path=args.output_path,
+        max_new_tokens=args.max_new_tokens,
+    )

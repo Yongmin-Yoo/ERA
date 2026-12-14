@@ -36,8 +36,9 @@ class InstructionMaskingCollator:
             "labels": torch.stack([f["labels"] for f in features]),
         }
 
-        # Ensure padding tokens are also masked in labels
-        pad_mask = batch["input_ids"] == self.tokenizer.pad_token_id
+        # Mask padding positions via attention_mask (not pad_token_id) so target EOS loss
+        # is preserved even when pad_token_id == eos_token_id (e.g., Llama-3).
+        pad_mask = batch["attention_mask"] == 0
         batch["labels"][pad_mask] = -100
 
         return batch

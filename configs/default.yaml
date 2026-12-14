@@ -6,6 +6,9 @@ data:
   train_ratio: 0.8
   val_ratio: 0.1
   test_ratio: 0.1
+  train_path: "data/synthesized/train.jsonl"
+  val_path: "data/synthesized/val.jsonl"
+  test_path: "data/synthesized/test.jsonl"
   value_tiers:
     low: [1, 3]
     medium: [4, 6]

@@ -1,6 +1,8 @@
 #!/bin/bash
-# Run ERA Training
-# Requires GPU with at least 24GB VRAM
+set -euo pipefail
+
+# Run ERA LoRA Training
+# Requires a GPU with >=24GB VRAM (40GB+ recommended for 4096-token sequences)
 
 echo "=== ERA: LoRA Fine-tuning ==="
 
