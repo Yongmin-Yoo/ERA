@@ -2,8 +2,7 @@
 
 # ERA: Aligning Semantic Models with Revealed Economic Preference for Real-Time and Explainable Patent Valuation
 
-[![IPM 2026](https://img.shields.io/badge/IPM%202026-Vol.%2063%2C%20Issue%207-007398?style=for-the-badge&logo=elsevier&logoColor=white)](https://doi.org/10.1016/j.ipm.2026.104898)
-[![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.ipm.2026.104898-007EC6?style=for-the-badge)](https://doi.org/10.1016/j.ipm.2026.104898)
+[![IPM 2026](https://img.shields.io/badge/IPM%202026-Vol.%2063%2C%20Issue%207-007398?style=for-the-badge&logo=elsevier&logoColor=white)](https://www.sciencedirect.com/science/article/pii/S030645732600289X)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](requirements.txt)
 [![License](https://img.shields.io/badge/License-MIT-555555?style=for-the-badge)](LICENSE)
 
@@ -21,7 +20,7 @@
 
 <br>
 
-[**Journal Paper (DOI)**](https://doi.org/10.1016/j.ipm.2026.104898)
+[**ScienceDirect**](https://www.sciencedirect.com/science/article/pii/S030645732600289X)
 &nbsp;&nbsp;•&nbsp;&nbsp;
 [**Architecture**](#architecture)
 &nbsp;&nbsp;•&nbsp;&nbsp;
@@ -316,7 +315,7 @@ This repository is the official code implementation for:
 |:--|:--|
 | **Journal** | Information Processing & Management (Elsevier) |
 | **Volume / Issue / Article** | Volume 63, Issue 7, Article 104898 (November 2026) |
-| **DOI** | [`10.1016/j.ipm.2026.104898`](https://doi.org/10.1016/j.ipm.2026.104898) |
+| **ScienceDirect** | [https://www.sciencedirect.com/science/article/pii/S030645732600289X](https://www.sciencedirect.com/science/article/pii/S030645732600289X) |
 
 ---
 
@@ -335,8 +334,7 @@ If you find this work or code useful in your research, please cite:
   month     = nov,
   year      = {2026},
   publisher = {Elsevier},
-  doi       = {10.1016/j.ipm.2026.104898},
-  url       = {https://doi.org/10.1016/j.ipm.2026.104898}
+  url       = {https://www.sciencedirect.com/science/article/pii/S030645732600289X}
 }
 ~~~
 
@@ -350,7 +348,7 @@ This project is released under the [MIT License](LICENSE).
 
 **ERA · Economic Reasoning Alignment via Instruction Tuning**
 
-[Journal Paper (DOI)](https://doi.org/10.1016/j.ipm.2026.104898)
+[ScienceDirect](https://www.sciencedirect.com/science/article/pii/S030645732600289X)
 &nbsp;•&nbsp;
 [Sample Input](examples/sample_input.json)
 &nbsp;•&nbsp;
